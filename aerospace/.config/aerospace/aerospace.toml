@@ -1,0 +1,81 @@
+# AeroSpace config version
+config-version = 2
+
+# Start AeroSpace at login
+start-at-login = true
+
+# Launch JankyBorders automatically (monochrome white active, gray inactive)
+after-startup-command = [
+  'exec-and-forget borders active_color=0xffcccccc inactive_color=0xff767676 width=3.0'
+]
+
+# Keep workspaces 1-5 persistent
+persistent-workspaces = ["1", "2", "3", "4", "5"]
+
+# Normalizations
+enable-normalization-flatten-containers = true
+enable-normalization-opposite-orientation-for-nested-containers = true
+accordion-padding = 20
+
+# Default layout
+default-root-container-layout = 'tiles'
+default-root-container-orientation = 'auto'
+
+# Map keys using Colemak preset (placed AFTER top-level keys)
+[key-mapping]
+preset = 'colemak'
+
+# Gaps (tight 6px gaps all around)
+[gaps]
+inner.horizontal = 6
+inner.vertical   = 6
+outer.left       = 6
+outer.right      = 6
+outer.bottom     = 6
+outer.top        = 6
+
+# Auto-assign WezTerm to Workspace 1
+[[on-window-detected]]
+if.app-id = 'com.github.wez.wezterm'
+run = 'move-node-to-workspace 1'
+
+# Main keybindings (Option/Alt modifier + Colemak hnei)
+[mode.main.binding]
+# Focus windows (hnei)
+alt-h = 'focus left'
+alt-n = 'focus down'
+alt-e = 'focus up'
+alt-i = 'focus right'
+
+# Move windows (Option+Shift + hnei)
+alt-shift-h = 'move left'
+alt-shift-n = 'move down'
+alt-shift-e = 'move up'
+alt-shift-i = 'move right'
+
+# Resize windows
+alt-minus = 'resize smart -50'
+alt-equal = 'resize smart +50'
+
+# Layouts & Fullscreen
+alt-slash = 'layout tiles horizontal vertical'
+alt-comma = 'layout accordion horizontal vertical'
+alt-f = 'fullscreen'
+alt-space = 'layout floating tiling'
+
+# Workspaces 1-5
+alt-1 = 'workspace 1'
+alt-2 = 'workspace 2'
+alt-3 = 'workspace 3'
+alt-4 = 'workspace 4'
+alt-5 = 'workspace 5'
+
+# Move window to Workspace 1-5
+alt-shift-1 = 'move-node-to-workspace 1'
+alt-shift-2 = 'move-node-to-workspace 2'
+alt-shift-3 = 'move-node-to-workspace 3'
+alt-shift-4 = 'move-node-to-workspace 4'
+alt-shift-5 = 'move-node-to-workspace 5'
+
+# Reload config
+alt-shift-r = 'reload-config'
