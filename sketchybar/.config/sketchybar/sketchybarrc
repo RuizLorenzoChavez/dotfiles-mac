@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+CONFIG_DIR="${CONFIG_DIR:-$HOME/.config/sketchybar}"
+PLUGIN_DIR="$CONFIG_DIR/plugins"
+
+source "$CONFIG_DIR/colors.sh"
+source "$CONFIG_DIR/icons.sh"
+
+# ─────────────────────────────────────────────
+# Bar (transparent container, floating islands, notch-safe)
+# ─────────────────────────────────────────────
+sketchybar --bar \
+  position=top \
+  height=35 \
+  margin=6 \
+  y_offset=2 \
+  color="$BG_BAR" \
+  blur_radius=0 \
+  sticky=on \
+  padding_left=2 \
+  padding_right=2 \
+  notch_width=210 \
+  topmost=off
+
+# ─────────────────────────────────────────────
+# Defaults (shared typography & popup styling)
+# ─────────────────────────────────────────────
+sketchybar --default \
+  updates=when_shown \
+  icon.font="$FONT:Bold:13.0" \
+  icon.color="$FG" \
+  icon.padding_left=6 \
+  icon.padding_right=4 \
+  label.font="$FONT:Regular:12.0" \
+  label.color="$FG" \
+  label.padding_left=2 \
+  label.padding_right=6 \
+  popup.align=right \
+  popup.background.color="$BG_POPUP" \
+  popup.background.corner_radius=10 \
+  popup.background.border_color="$BORDER_ACTIVE" \
+  popup.background.border_width=1 \
+  popup.blur_radius=20 \
+  popup.y_offset=6 \
+  popup.topmost=on
+
+# Helper for consistent floating island brackets
+add_island() {
+  local name="$1"
+  shift
+  sketchybar --add bracket "$name" "$@" \
+    --set "$name" \
+      background.color="$BG_PILL" \
+      background.corner_radius=12 \
+      background.height=29 \
+      background.border_color="$BORDER_SUBTLE" \
+      background.border_width=1 \
+      blur_radius=12
+}
+
+# Custom events
+sketchybar --add event aerospace_workspace_change
+sketchybar --add event aerospace_mode_change
+sketchybar --add event bluetooth_change
+
+# ─────────────────────────────────────────────
+# LEFT ISLAND 1: Apple Menu + AeroSpace Workspaces (1–5) + Mode*
+# ─────────────────────────────────────────────
+sketchybar --add item apple left \
+  --set apple \
+    icon="$ICON_APPLE" \
+    icon.color="$FG_BRIGHT" \
+    icon.font="$FONT:Bold:14.0" \
+    icon.padding_left=10 \
+    icon.padding_right=8 \
+    label.drawing=off \
+    popup.align=left \
+    script="$PLUGIN_DIR/apple.sh" \
+  --subscribe apple mouse.clicked mouse.exited.global
+
+sketchybar \
+  --add item apple.about popup.apple \
+  --set apple.about \
+    icon="$ICON_APPLE" icon.padding_left=10 icon.padding_right=6 \
+    label="About This Mac" label.padding_right=12 \
+    click_script="open 'x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension'; sketchybar --set apple popup.drawing=off" \
+  --add item apple.settings popup.apple \
+  --set apple.settings \
+    icon="$ICON_SETTINGS" icon.padding_left=10 icon.padding_right=6 \
+    label="System Settings" label.padding_right=12 \
+    click_script="open -a 'System Settings'; sketchybar --set apple popup.drawing=off" \
+  --add item apple.lock popup.apple \
+  --set apple.lock \
+    icon="$ICON_LOCK" icon.padding_left=10 icon.padding_right=6 \
+    label="Lock Screen" label.padding_right=12 \
+    click_script="pmset displaysleepnow; sketchybar --set apple popup.drawing=off" \
+  --add item apple.sleep popup.apple \
+  --set apple.sleep \
+    icon="$ICON_SLEEP" icon.padding_left=10 icon.padding_right=6 \
+    label="Sleep" label.padding_right=12 \
+    click_script="pmset sleepnow; sketchybar --set apple popup.drawing=off" \
+  --add item apple.reload popup.apple \
+  --set apple.reload \
+    icon="$ICON_RELOAD" icon.color="$CYAN" icon.padding_left=10 icon.padding_right=6 \
+    label="Reload SketchyBar" label.padding_right=12 \
+    click_script="sketchybar --set apple popup.drawing=off; sketchybar --reload"
+
+SPACE_ITEMS=(apple)
+for sid in 1 2 3 4 5; do
+  ITEM="space.${sid}"
+  SPACE_ITEMS+=("$ITEM")
+  sketchybar --add item "$ITEM" left \
+    --set "$ITEM" \
+      icon="$sid" \
+      icon.font="$FONT:Bold:12.0" \
+      icon.color="$SPACE_EMPTY_FG" \
+      label.font="$APP_FONT:Regular:12.5" \
+      label.padding_left=0 \
+      padding_left=2 \
+      padding_right=2 \
+      script="$PLUGIN_DIR/aerospace.sh $sid" \
+    --subscribe "$ITEM" aerospace_workspace_change front_app_switched mouse.clicked
+done
+
+sketchybar --add item aerospace_mode left \
+  --set aerospace_mode \
+    drawing=off \
+    updates=on \
+    icon="$ICON_MODE" \
+    icon.padding_left=7 \
+    icon.padding_right=3 \
+    label.font="$FONT:Bold:11.0" \
+    label.padding_right=7 \
+    padding_left=4 \
+    padding_right=6 \
+    script="$PLUGIN_DIR/aerospace_mode.sh" \
+  --subscribe aerospace_mode aerospace_mode_change
+
+SPACE_ITEMS+=(aerospace_mode)
+
+# Trailing spacer inside island padding
+sketchybar --add item spaces.pad left \
+  --set spaces.pad width=4 drawing=on icon.drawing=off label.drawing=off
+SPACE_ITEMS+=(spaces.pad)
+
+add_island island.spaces "${SPACE_ITEMS[@]}"
+
+# Gap between left islands
+sketchybar --add item gap.left left \
+  --set gap.left width=6 icon.drawing=off label.drawing=off
+
+# ─────────────────────────────────────────────
+# LEFT ISLAND 2: Front App (compact, truncated)
+# ─────────────────────────────────────────────
+sketchybar --add item front_app left \
+  --set front_app \
+    icon.font="$APP_FONT:Regular:14.0" \
+    icon.color="$FG_BRIGHT" \
+    icon.padding_left=9 \
+    icon.padding_right=4 \
+    label.font="$FONT:Regular:12.0" \
+    label.color="$FG" \
+    label.max_chars=18 \
+    label.padding_right=10 \
+    background.color="$BG_PILL" \
+    background.corner_radius=12 \
+    background.height=29 \
+    background.border_color="$BORDER_SUBTLE" \
+    background.border_width=1 \
+    blur_radius=12 \
+    script="$PLUGIN_DIR/front_app.sh" \
+  --subscribe front_app front_app_switched
+
+# Gap before media pill
+sketchybar --add item gap.left2 left \
+  --set gap.left2 width=6 icon.drawing=off label.drawing=off
+
+# ─────────────────────────────────────────────
+# LEFT ISLAND 3: Browser Now Playing (compact, auto-hide when idle)
+# ─────────────────────────────────────────────
+sketchybar --add item media left \
+  --set media \
+    drawing=off \
+    updates=on \
+    update_freq=3 \
+    icon="$ICON_MEDIA_PLAY" \
+    icon.color="$CYAN" \
+    icon.padding_left=9 \
+    icon.padding_right=4 \
+    label.font="$FONT:Regular:11.5" \
+    label.max_chars=33 \
+    label.padding_right=10 \
+    background.color="$BG_PILL" \
+    background.corner_radius=12 \
+    background.height=29 \
+    background.border_color="$BORDER_SUBTLE" \
+    background.border_width=1 \
+    blur_radius=12 \
+    script="$PLUGIN_DIR/media.sh" \
+  --subscribe media mouse.clicked
+
+# ─────────────────────────────────────────────
+# RIGHT ISLAND 1: System (Clock, Battery, Volume, Wi-Fi)
+# (Right items are added right-to-left)
+# ─────────────────────────────────────────────
+sketchybar --add item clock right \
+  --set clock \
+    update_freq=1 \
+    icon.drawing=off \
+    label.font="$FONT:Bold:12.0" \
+    label.color="$FG_BRIGHT" \
+    label.padding_left=8 \
+    label.padding_right=10 \
+    script="$PLUGIN_DIR/clock.sh" \
+  --subscribe clock mouse.clicked
+
+sketchybar --add item battery right \
+  --set battery \
+    update_freq=60 \
+    icon.padding_left=6 \
+    icon.padding_right=3 \
+    label.padding_right=6 \
+    script="$PLUGIN_DIR/battery.sh" \
+  --subscribe battery system_woke power_source_change mouse.clicked mouse.exited.global
+
+sketchybar \
+  --add item battery.status popup.battery \
+  --set battery.status icon.drawing=off label.padding_left=10 label.padding_right=10 \
+  --add item battery.source popup.battery \
+  --set battery.source icon.drawing=off label.padding_left=10 label.padding_right=10 \
+  --add item battery.health popup.battery \
+  --set battery.health icon.drawing=off label.padding_left=10 label.padding_right=10
+
+sketchybar --add item volume right \
+  --set volume \
+    icon.padding_left=6 \
+    icon.padding_right=3 \
+    label.padding_right=6 \
+    script="$PLUGIN_DIR/volume.sh" \
+  --subscribe volume volume_change mouse.clicked mouse.exited.global
+
+sketchybar --add slider volume.slider popup.volume 160 \
+  --set volume.slider \
+    slider.highlight_color="$CYAN" \
+    slider.background.height=5 \
+    slider.background.corner_radius=3 \
+    slider.background.color="$BG_HL" \
+    slider.knob="●" \
+    slider.knob.color="$FG_BRIGHT" \
+    slider.knob.drawing=on \
+    padding_left=10 \
+    padding_right=10 \
+    icon.drawing=off \
+    label.drawing=off \
+    script="$PLUGIN_DIR/volume_slider.sh" \
+  --subscribe volume.slider mouse.clicked
+
+sketchybar --add item brightness right \
+  --set brightness \
+    update_freq=3 \
+    icon.padding_left=6 \
+    icon.padding_right=3 \
+    label.padding_right=6 \
+    script="$PLUGIN_DIR/brightness.sh" \
+  --subscribe brightness brightness_change mouse.clicked mouse.exited.global
+
+sketchybar --add slider brightness.slider popup.brightness 160 \
+  --set brightness.slider \
+    slider.highlight_color="$YELLOW" \
+    slider.background.height=5 \
+    slider.background.corner_radius=3 \
+    slider.background.color="$BG_HL" \
+    slider.knob="●" \
+    slider.knob.color="$FG_BRIGHT" \
+    slider.knob.drawing=on \
+    padding_left=10 \
+    padding_right=10 \
+    icon.drawing=off \
+    label.drawing=off \
+    script="$PLUGIN_DIR/brightness_slider.sh" \
+  --subscribe brightness.slider mouse.clicked
+
+sketchybar --add item wifi right \
+  --set wifi \
+    update_freq=30 \
+    icon.padding_left=10 \
+    icon.padding_right=6 \
+    label.drawing=off \
+    script="$PLUGIN_DIR/wifi.sh" \
+  --subscribe wifi wifi_change mouse.clicked mouse.exited.global
+
+sketchybar \
+  --add item wifi.ssid popup.wifi \
+  --set wifi.ssid icon.drawing=off label.padding_left=10 label.padding_right=10 \
+  --add item wifi.ip popup.wifi \
+  --set wifi.ip icon.drawing=off label.padding_left=10 label.padding_right=10
+
+add_island island.system wifi brightness volume battery clock
+
+# Gap between right islands
+sketchybar --add item gap.right1 right \
+  --set gap.right1 width=6 icon.drawing=off label.drawing=off
+
+# ─────────────────────────────────────────────
+# RIGHT ISLAND 2: Hardware (Bluetooth/ZMK + CPU/MEM)
+# ─────────────────────────────────────────────
+sketchybar --add item bluetooth right \
+  --set bluetooth \
+    update_freq=30 \
+    icon.padding_left=6 \
+    icon.padding_right=3 \
+    label.font="$FONT:Regular:11.0" \
+    label.padding_right=10 \
+    script="$PLUGIN_DIR/bluetooth.sh" \
+  --subscribe bluetooth bluetooth_change mouse.clicked mouse.exited.global
+
+sketchybar --add item cpu_mem right \
+  --set cpu_mem \
+    update_freq=5 \
+    icon.padding_left=10 \
+    icon.padding_right=3 \
+    label.font="$FONT:Regular:11.0" \
+    label.padding_right=6 \
+    script="$PLUGIN_DIR/cpu_mem.sh" \
+  --subscribe cpu_mem mouse.clicked mouse.exited.global
+
+sketchybar \
+  --add item cpu_mem.cpu popup.cpu_mem \
+  --set cpu_mem.cpu icon.drawing=off label.padding_left=10 label.padding_right=10 \
+  --add item cpu_mem.mem popup.cpu_mem \
+  --set cpu_mem.mem icon.drawing=off label.padding_left=10 label.padding_right=10 \
+  --add item cpu_mem.load popup.cpu_mem \
+  --set cpu_mem.load icon.drawing=off label.padding_left=10 label.padding_right=10
+
+add_island island.hardware cpu_mem bluetooth
+
+# Force immediate initial render of all items
+sketchybar --update

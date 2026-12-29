@@ -24,10 +24,9 @@ bindkey -M visual 'n' down-line-or-history
 bindkey -M visual 'e' up-line-or-history
 bindkey -M visual 'i' vi-forward-char
 
-# Keep Backspace and Ctrl+R working in Insert mode
+# Keep Backspace working in Insert mode
 bindkey -M viins '^?' backward-delete-char
 bindkey -M viins '^h' backward-delete-char
-bindkey -M viins '^r' history-incremental-search-backward
 
 # --- 3. Clear Screen Widget (Ctrl+L) ---
 # Works in both Insert and Normal mode
