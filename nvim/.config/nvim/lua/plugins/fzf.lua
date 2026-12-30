@@ -1,5 +1,6 @@
 return {
   "ibhagwan/fzf-lua",
+  cmd = "FzfLua",
   dependencies = { "nvim-tree/nvim-web-devicons" },
   keys = {
     { "<leader>ff", "<cmd>FzfLua files<CR>", desc = "Find files" },
